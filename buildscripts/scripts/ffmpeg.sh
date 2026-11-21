@@ -35,6 +35,8 @@ filters=(
 	scale aresample format aformat null anull
 	# inserted by mpv itself (filters/f_auto_filters.c): deinterlace, rotation, flip
 	bwdif yadif rotate transpose hflip vflip
+	# picture: the player's optional sharpening for poor SD channels (contrast-adaptive sharpen)
+	cas
 	# sound: night mode, volume levelling, loudness, EQ, dialogue
 	acompressor dynaudnorm loudnorm alimiter volume pan
 	equalizer anequalizer bass treble highpass lowpass dialoguenhance
