@@ -29,14 +29,14 @@ diff --git a/libavcodec/mediacodecdec.c b/libavcodec/mediacodecdec.c
  #include "libavutil/internal.h"
  
  #include "avcodec.h"
-@@ -59,8 +60,19 @@ typedef struct MediaCodecH264DecContext {
+@@ -59,8 +60,19 @@ typedef struct MediaCodecContext {
      int use_ndk_codec;
      // Ref. MediaFormat KEY_OPERATING_RATE
      int operating_rate;
 +
 +    /* OwnTV: when the codec last stopped both taking input and giving output (0 = it is not). */
 +    int64_t stalled_since;
- } MediaCodecH264DecContext;
+ } MediaCodecContext;
  
 +/*
 + * OwnTV: how long the codec may refuse input and produce no output before decoding fails. Some
@@ -48,7 +48,7 @@ diff --git a/libavcodec/mediacodecdec.c b/libavcodec/mediacodecdec.c
 +
  static av_cold int mediacodec_decode_close(AVCodecContext *avctx)
  {
-     MediaCodecH264DecContext *s = avctx->priv_data;
+     MediaCodecContext *s = avctx->priv_data;
 @@ -502,6 +514,8 @@ static int mediacodec_receive_frame(AVCodecContext *avctx, AVFrame *frame)
  
      /* poll for new frame */
@@ -84,7 +84,7 @@ diff --git a/libavcodec/mediacodecdec.c b/libavcodec/mediacodecdec.c
  
          /* try to flush any buffered packet data */
 @@ -574,6 +600,7 @@ static void mediacodec_decode_flush(AVCodecContext *avctx)
-     MediaCodecH264DecContext *s = avctx->priv_data;
+     MediaCodecContext *s = avctx->priv_data;
  
      av_packet_unref(&s->buffered_pkt);
 +    s->stalled_since = 0;
