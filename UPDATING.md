@@ -99,9 +99,9 @@ itself, delete the patch; otherwise refresh it (`git revert --no-commit <commit>
   frame durations, so a file with no frame rate left `estimated-vf-fps` empty and Auto frame rate idle.
   Drop it once mpv estimates the rate there itself; test: a Matroska film without DefaultDuration on
   mpv logs `measured fps: est-vf-fps=… (no container-fps)`.
-- `ffmpeg/0003-http-a-finished-chunked-body-is-not-premature.patch` — with `reconnect_streamed=1` a
-  complete chunked HLS playlist was re-fetched until the open timed out. Drop it once FFmpeg treats a
-  final zero-size chunk as the end; test: `https://c.mjh.nz/abc-nsw.m3u8` opens on mpv.
+- `ffmpeg/0003` (chunked HLS playlist re-fetched until the open timed out) was dropped with FFmpeg
+  9.0.3, whose `ac1c6e00` treats a clean EOF of unknown length as the end. FFmpeg 9.1 does not carry
+  that fix: a move to 9.1 brings the patch back. Test: `https://c.mjh.nz/abc-nsw.m3u8` opens on mpv.
 - `ffmpeg/0004-mediacodec-open-the-decoder-adaptive.patch` — the decoder is opened with max-width /
   max-height (adaptive), as ExoPlayer does; without them the Realtek decoder showed H.264 above 30 fps
   at 30 fps. Test: an H.264 1080p50 channel on mpv presents ~50 fps on the TCL.

@@ -125,7 +125,6 @@ Every version is pinned in [`buildscripts/include/depinfo.sh`](buildscripts/incl
 | `buildscripts/patches/mpv/0002-audiotrack-no-spin-on-underrun.patch` | an audio underrun no longer burns a whole CPU core in a write loop |
 | `buildscripts/patches/mpv/0003-estimated-vf-fps-from-timestamp-gaps.patch` | a film whose file states no frame rate still reports one, so Auto frame rate can switch |
 | `buildscripts/patches/ffmpeg/0001-…`, `0002-…` | a MediaCodec decoder that stalls (Realtek, TCL) fails after 3 s of one unbroken stall instead of locking the player; mpv then decodes in software |
-| `buildscripts/patches/ffmpeg/0003-http-a-finished-chunked-body-is-not-premature.patch` | HLS with chunked playlists opens instead of re-fetching a complete playlist until the open times out |
 | `buildscripts/patches/ffmpeg/0004-mediacodec-open-the-decoder-adaptive.patch` | H.264 above 30 fps plays at full rate on the TCL (the decoder is opened with max-width/max-height, as ExoPlayer does) |
 | `buildscripts/patches/ffmpeg/0005-mediacodec-hevc-without-extradata.patch` | an HEVC stream joined mid-way opens instead of aborting the app |
 | `buildscripts/patches/ffmpeg/0006-mediacodec-wait-for-the-first-keyframe.patch` | new decoder option `wait_keyframe`: a catch-up archive that starts mid-GOP stays on the hardware decoder |
