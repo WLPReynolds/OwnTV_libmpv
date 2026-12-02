@@ -12,8 +12,8 @@
 
 <p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Android%20library-3DDC84?logo=android&logoColor=white">
-  <img alt="mpv" src="https://img.shields.io/badge/mpv-master%202a4eb8067-6D2A8C">
-  <img alt="FFmpeg" src="https://img.shields.io/badge/FFmpeg-9.0.2-007808?logo=ffmpeg&logoColor=white">
+  <img alt="mpv" src="https://img.shields.io/badge/mpv-master%206a9819831-6D2A8C">
+  <img alt="FFmpeg" src="https://img.shields.io/badge/FFmpeg-9.1-007808?logo=ffmpeg&logoColor=white">
   <img alt="minSdk" src="https://img.shields.io/badge/minSdk-26-3DDC84">
   <img alt="License" src="https://img.shields.io/badge/license-GPLv3%20binaries%20%C2%B7%20MIT%20wrapper-blue">
   <img alt="Built with the help of AI" src="https://img.shields.io/badge/built%20with-the%20help%20of%20AI-8A2BE2">
@@ -67,7 +67,7 @@ Scan to join from your phone:
 | **Interlaced TV channels without comb lines** (mpv's automatic deinterlacing) | ❌ does not work — the needed FFmpeg filter is missing | ✅ works |
 | **Night mode and volume levelling on the mpv player** | ❌ plays silence — FFmpeg filters are missing | ✅ works |
 | **Recovery from a frozen stream** — OwnTV starts a fresh player while the frozen one is still shutting down | ✅ | ✅ (same code as upstream) |
-| **Newest FFmpeg** (the part that opens and decodes the streams) | 8.1 | **9.0.2** |
+| **Newest FFmpeg** (the part that opens and decodes the streams) | 8.1 | **9.1** |
 | **Rebuildable exactly** — every ingredient pinned to a fixed version | ✅ | ✅ |
 | **Download size** (arm64, compressed) | 11.0 MB | 11.3 MB |
 | **How often it gets updated** | whenever its one maintainer releases (5 times in 27 months) | **every month** ([UPDATING.md](UPDATING.md)) |
@@ -79,11 +79,11 @@ The "ours" column changes with every release — update it in the same commit as
 
 | | Official mpv | Upstream — jarnedemeulemeester/libmpv-android 1.0.0 | **Ours — OwnTV libmpv** |
 |---|---|---|---|
-| mpv | newest release **0.41.0** (2025-12-21); no point releases, fixes land on master only | 0.41.0 | **master `914a11c30`** (git-release-659, 2026-11-01), three carried patches |
-| FFmpeg | — (newest FFmpeg release: 9.0.2) | 8.1 | **9.0.2**, seven carried patches |
+| mpv | newest release **0.43.0**; no point releases, fixes land on master only | 0.41.0 | **master `6a9819831`** (2026-11-29), four carried patches |
+| FFmpeg | — (newest FFmpeg release: 9.1) | 8.1 | **9.1**, seven carried patches |
 | FFmpeg filters | — | none | **29, allowlisted** (deinterlace, rotation, audio dynamics, EQ + plumbing) |
 | FFmpeg muxers / encoders | — | none / none | mpegts, matroska / none |
-| libplacebo · libass · dav1d | — | 7.360.1 · 0.17.4 · 1.5.3 | 7.387.0 · 0.17.5 · 1.5.4 |
+| libplacebo · libass · dav1d | — | 7.360.1 · 0.17.4 · 1.5.3 | 7.387.0 · 0.17.5 · 1.5.5 |
 | Several instances at once | — | yes | yes (same JNI) |
 | ABIs | — | armeabi-v7a, arm64-v8a, x86, x86_64 | armeabi-v7a, arm64-v8a, x86_64 |
 | Published as | — | `dev.jdtech.mpv:libmpv` (Maven Central) | `tv.own.owntv:libmpv` (OwnTV Maven, no login) |
@@ -94,7 +94,7 @@ The "ours" column changes with every release — update it in the same commit as
 Every version is pinned in [`buildscripts/include/depinfo.sh`](buildscripts/include/depinfo.sh).
 
 - **mpv** — a pinned commit on `master` (`v_mpv`), built with libass and libplacebo; no Lua, no libavdevice, no libcurl,
-  no Vulkan. OwnTV carries three patches on top ([`buildscripts/patches/mpv/`](buildscripts/patches/mpv)).
+  no Vulkan. OwnTV carries four patches on top ([`buildscripts/patches/mpv/`](buildscripts/patches/mpv)).
 - **FFmpeg** — a release tag (`v_ffmpeg`), `--enable-gpl --enable-version3`, MediaCodec + JNI,
   mbedTLS, dav1d, libxml2 (DASH), seven carried patches (MediaCodec and HTTP)
   ([`buildscripts/patches/ffmpeg/`](buildscripts/patches/ffmpeg)). **No encoders.** Muxers: `mpegts` and `matroska` only, so mpv's
@@ -124,7 +124,9 @@ Every version is pinned in [`buildscripts/include/depinfo.sh`](buildscripts/incl
 | `buildscripts/patches/mpv/0001-revert-hls-manifest-through-stream.patch` | undoes mpv `13a4bfbc1`: with it, IPTV panels answer 403 on every HLS segment |
 | `buildscripts/patches/mpv/0002-audiotrack-no-spin-on-underrun.patch` | an audio underrun no longer burns a whole CPU core in a write loop |
 | `buildscripts/patches/mpv/0003-estimated-vf-fps-from-timestamp-gaps.patch` | a film whose file states no frame rate still reports one, so Auto frame rate can switch |
+| `buildscripts/patches/mpv/0004-no-wait-keyframe-on-a-software-decoder.patch` | the catch-up option `wait_keyframe` is left out when mpv falls back to its software decoder, which has no such option (no false error in the log) |
 | `buildscripts/patches/ffmpeg/0001-…`, `0002-…` | a MediaCodec decoder that stalls (Realtek, TCL) fails after 3 s of one unbroken stall instead of locking the player; mpv then decodes in software |
+| `buildscripts/patches/ffmpeg/0003-http-a-finished-chunked-body-is-not-premature.patch` | HLS with chunked playlists opens instead of re-fetching a complete playlist until the open times out |
 | `buildscripts/patches/ffmpeg/0004-mediacodec-open-the-decoder-adaptive.patch` | H.264 above 30 fps plays at full rate on the TCL (the decoder is opened with max-width/max-height, as ExoPlayer does) |
 | `buildscripts/patches/ffmpeg/0005-mediacodec-hevc-without-extradata.patch` | an HEVC stream joined mid-way opens instead of aborting the app |
 | `buildscripts/patches/ffmpeg/0006-mediacodec-wait-for-the-first-keyframe.patch` | new decoder option `wait_keyframe`: a catch-up archive that starts mid-GOP stays on the hardware decoder |

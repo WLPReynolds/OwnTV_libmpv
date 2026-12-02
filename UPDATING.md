@@ -9,7 +9,7 @@ Nothing here is released without a device test on the TV and the phone.
 | Source | Pinned in `depinfo.sh` as | Noticed by |
 |---|---|---|
 | mpv master | `v_mpv` (commit) | **`monthly-update.yaml`**, 1st of the month, 06:00 UTC — opens a PR |
-| FFmpeg releases (`n9.0.x`, later `n9.1`, `n10`) | `v_ffmpeg` | Renovate PR (the Renovate app is installed on this repo only, in Interactive mode) |
+| FFmpeg releases (`n9.1.x`, later `n10`) | `v_ffmpeg` | Renovate PR (the Renovate app is installed on this repo only, in Interactive mode) |
 | libplacebo, libass, dav1d, mbedTLS, freetype, fribidi, harfbuzz, libunibreak, libxml2, fontconfig | `v_*` | Renovate PR |
 | Gradle / AGP | `gradle/` | Renovate PR |
 | NDK, SDK command-line tools, build-tools, CMake, gas-preprocessor | `v_ndk`, `v_sdk`, `v_sdk_build_tools`, `v_cmake`, `v_gas_preprocessor` | **by hand, step 2** — Renovate has no source matching `sdkmanager`'s package versions |
@@ -31,8 +31,8 @@ On the 1st, **Actions → Monthly mpv update** runs by itself (or run it by hand
 
 Merge Renovate's PRs if they are green. If Renovate is ever removed, check by hand and bump in `depinfo.sh`:
 
-- FFmpeg: newest `n9.0.x` tag at https://github.com/FFmpeg/FFmpeg/tags. A point release is always taken
-  (security fixes). A new major (`n9.1`, `n10.0`) is taken only once mpv master builds against it —
+- FFmpeg: newest `n9.1.x` tag at https://github.com/FFmpeg/FFmpeg/tags. A point release is always taken
+  (security fixes). A new major (`n10.0`) is taken only once mpv master builds against it —
   the build proves it.
 - The rest: their release pages (`renovate.json` names each source).
 
@@ -99,9 +99,17 @@ itself, delete the patch; otherwise refresh it (`git revert --no-commit <commit>
   frame durations, so a file with no frame rate left `estimated-vf-fps` empty and Auto frame rate idle.
   Drop it once mpv estimates the rate there itself; test: a Matroska film without DefaultDuration on
   mpv logs `measured fps: est-vf-fps=… (no container-fps)`.
-- `ffmpeg/0003` (chunked HLS playlist re-fetched until the open timed out) was dropped with FFmpeg
-  9.0.3, whose `ac1c6e00` treats a clean EOF of unknown length as the end. FFmpeg 9.1 does not carry
-  that fix: a move to 9.1 brings the patch back. Test: `https://c.mjh.nz/abc-nsw.m3u8` opens on mpv.
+- `mpv/0004-no-wait-keyframe-on-a-software-decoder.patch` — mpv applies `--vd-lavc-o` to every decoder,
+  including the software one it falls back to by itself mid-load; `wait_keyframe` (ffmpeg 0006) exists
+  only on the MediaCodec decoders, so each such fallback logged `AVOption 'wait_keyframe' not found` as
+  an error. vd_lavc now leaves just that key out for a software decoder. Drop it if core stops passing
+  `wait_keyframe` through `--vd-lavc-o`; test: the patch applies and mpv builds (the fallback itself is
+  rare since catch-ups open on the direct path).
+- `ffmpeg/0003-http-a-finished-chunked-body-is-not-premature.patch` — with `reconnect_streamed=1` a
+  complete chunked HLS playlist was re-fetched until the open timed out. FFmpeg 9.0.3 fixed it
+  (`ac1c6e00`, a clean EOF of unknown length is the end), but 9.1 branched before that commit, so the
+  patch stays until a release carries `ac1c6e00` (then drop it). Test: `https://c.mjh.nz/abc-nsw.m3u8`
+  opens on mpv.
 - `ffmpeg/0004-mediacodec-open-the-decoder-adaptive.patch` — the decoder is opened with max-width /
   max-height (adaptive), as ExoPlayer does; without them the Realtek decoder showed H.264 above 30 fps
   at 30 fps. Test: an H.264 1080p50 channel on mpv presents ~50 fps on the TCL.

@@ -20,7 +20,7 @@ v_fontconfig=2.18.4
 v_mbedtls=3.6.8
 v_libplacebo=7.387.0
 v_dav1d=1.5.5
-v_ffmpeg=9.0.3
+v_ffmpeg=9.1
 # mpv is pinned to a commit on master, not a release tag: mpv makes no point releases, so every fix
 # after a release reaches users only through master. Bumped monthly — see UPDATING.md.
 v_mpv=6a981983120a7008d206bfd754837749ab8ea128

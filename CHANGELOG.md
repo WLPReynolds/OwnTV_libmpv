@@ -2,6 +2,26 @@
 
 One section per release, plus a line for every monthly check (UPDATING.md, step 7).
 
+## 2026.12.0 — 2026-12-02
+
+Monthly check 2026-12-01: mpv master moved (frame-pacing rework), FFmpeg 9.0.3 and 9.1 released.
+
+- FFmpeg 9.0.2 → **9.1** (9.0.3 was built and tested first; 9.1 taken). FFmpeg patches 0002 and 0006
+  follow 9.1's rename of the MediaCodec decoder context; 0003 rebuilt on 9.1's `requested_end` and
+  kept, because 9.1 branched before 9.0.3's fix for the same chunked-HLS bug. 9.1 still does not bound
+  the MediaCodec receive loop, so 0001 + 0002 stay.
+- mpv `914a11c30` → `6a9819831` (2026-11-29). None of its interface changes touch an option OwnTV
+  sets; `vo_mediacodec_embed` and `ao_audiotrack` unchanged. mpv patch 0003 refreshed onto mpv's new
+  un-rounded frame pacing (same behaviour).
+- New mpv patch 0004: the catch-up option `wait_keyframe` is left out when mpv falls back to its
+  software decoder by itself, which has no such option and logged it as an error.
+- fontconfig 2.18.4, mbedTLS 3.6.8, dav1d 1.5.5, harfbuzz 15.2.0; Gradle 9.9.3, Android Gradle Plugin
+  9.5.3; command-line tools 16111833.
+- TCL G10, test build: H.264 1080p50 live 50 fps / 1 drop (before: 2); HEVC 4K50 HDR10 live 50 fps /
+  2 drops (before: 3); 12/12 catch-up opens moving, 0 stalls; chunked AES-128 HLS (ABC NSW) plays
+  direct, 25 fps / 0 drops. Phone: H.264 1080p50 and HEVC 4K50 live 50 fps / 0 drops, catch-up 25 fps /
+  0 drops.
+
 ## 2026.11.0 — 2026-11-01
 
 Monthly check 2026-11-01: mpv master moved 286 commits, FFmpeg 9.0.2 is still the newest release.
