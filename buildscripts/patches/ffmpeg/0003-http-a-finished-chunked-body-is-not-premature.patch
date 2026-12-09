@@ -17,16 +17,17 @@ Drop it once FFmpeg checks `chunkend` in http_read_stream itself. Test: the AU c
 mpv; a live raw-TS channel and an HLS IPTV channel still open and survive a network drop.
 
 diff --git a/libavformat/http.c b/libavformat/http.c
+index 04ed9920..b07c0d44 100644
 --- a/libavformat/http.c
 +++ b/libavformat/http.c
-@@ -1856,7 +1856,9 @@ retry:
-     read_ret = http_buf_read(h, buf, size);
+@@ -1989,7 +1989,9 @@ retry:
      while (read_ret < 0) {
          uint64_t target = h->is_streamed ? 0 : s->off;
--        bool is_premature = s->filesize > 0 && s->off < s->filesize;
+         uint64_t file_end = requested_end(s);
+-        bool is_premature = file_end > 0 && s->off < file_end;
 +        /* A chunked body has no length; once its last chunk has arrived it is complete. */
-+        bool is_premature = s->filesize > 0 && s->off < s->filesize &&
++        bool is_premature = file_end > 0 && s->off < file_end &&
 +                            !(s->chunksize != UINT64_MAX && s->chunkend);
-
+ 
          if (read_ret == AVERROR_EXIT)
              break;

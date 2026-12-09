@@ -19,14 +19,26 @@ nothing. Nothing else reads the ring: playback timing, frame dropping and displa
 Drop it once mpv estimates the frame rate without lookahead. Test: an .mkv with no frame rate on
 mpv direct -> estimated-vf-fps ~23.976/24; a film with a container fps and live channels unchanged.
 
-Traceback (most recent call last):
-  File "<stdin>", line 26, in <module>
-  File "<stdin>", line 3, in edit
-AssertionError: ('player/video.c', '    mpctx->num_past_frames = 0;\n    mpctx->total_avsync_change = 0;\n')
+diff --git a/player/command.c b/player/command.c
+index ab2b30c47..d2ec3c058 100644
+--- a/player/command.c
++++ b/player/command.c
+@@ -3407,6 +3407,10 @@ static int mp_property_vf_fps(void *ctx, struct m_property *prop,
+     if (!mpctx->vo_chain)
+         return M_PROPERTY_UNAVAILABLE;
+     double avg = calc_average_frame_duration(mpctx);
++    // OwnTV: without lookahead and without a container fps there are no frame
++    // durations; fall back to the measured timestamp gaps.
++    if (avg <= 0)
++        avg = calc_trimmed_frame_gap(mpctx);
+     if (avg <= 0)
+         return M_PROPERTY_UNAVAILABLE;
+     return m_property_double_ro(action, arg, 1.0 / avg);
 diff --git a/player/core.h b/player/core.h
+index 2e800197c..c259b8998 100644
 --- a/player/core.h
 +++ b/player/core.h
-@@ -396,6 +396,11 @@
+@@ -404,6 +404,11 @@ typedef struct MPContext {
      struct frame_info *past_frames;
      int num_past_frames;
  
@@ -38,7 +50,7 @@ diff --git a/player/core.h b/player/core.h
      double last_idle_tick;
      double next_cache_update;
  
-@@ -695,5 +700,6 @@
+@@ -707,5 +712,6 @@ void mp_force_video_refresh(struct MPContext *mpctx);
  void uninit_video_out(struct MPContext *mpctx);
  void uninit_video_chain(struct MPContext *mpctx);
  double calc_average_frame_duration(struct MPContext *mpctx);
@@ -46,6 +58,7 @@ diff --git a/player/core.h b/player/core.h
  
  #endif /* MPLAYER_MP_CORE_H */
 diff --git a/player/video.c b/player/video.c
+index be4d80391..669274ab1 100644
 --- a/player/video.c
 +++ b/player/video.c
 @@ -19,6 +19,8 @@
@@ -57,7 +70,7 @@ diff --git a/player/video.c b/player/video.c
  #include <assert.h>
  
  #include "mpv_talloc.h"
-@@ -115,6 +117,8 @@
+@@ -115,6 +117,8 @@ void reset_video_state(struct MPContext *mpctx)
      mpctx->video_pts = MP_NOPTS_VALUE;
      mpctx->last_frame_duration = 0;
      mpctx->num_past_frames = 0;
@@ -66,11 +79,16 @@ diff --git a/player/video.c b/player/video.c
      mpctx->total_avsync_change = 0;
      mpctx->last_av_difference = 0;
      mpctx->mistimed_frames_total = 0;
-@@ -395,8 +399,18 @@
+@@ -425,6 +429,7 @@ static void handle_new_frame(struct MPContext *mpctx)
              MP_WARN(mpctx, "Invalid video timestamp: %f -> %f\n",
                      mpctx->video_pts, pts);
              frame_time = 0;
 +            mpctx->num_frame_gaps = 0;
+         } else {
+             // The timestamps of the file are rounded, and frames of one rate
+             // come 42, 42 and 41 ms apart. The frame is paced by the time of
+@@ -440,6 +445,15 @@ static void handle_new_frame(struct MPContext *mpctx)
+             frame_time = mpctx->next_pts_unrounded - mpctx->video_pts_unrounded;
          }
      }
 +    // OwnTV: a VO that cannot retain frames (mediacodec_embed) gets no lookahead,
@@ -83,9 +101,9 @@ diff --git a/player/video.c b/player/video.c
 +            mpctx->num_frame_gaps++;
 +    }
      mpctx->time_frame += frame_time / mpctx->video_speed;
-     if (mpctx->ao_chain && !mpctx->ao_chain->delaying_audio_start)
+     if (mpctx->ao_chain)
          mpctx->delay -= frame_time;
-@@ -688,6 +702,37 @@
+@@ -742,6 +756,36 @@ double calc_average_frame_duration(struct MPContext *mpctx)
      return num > 0 ? total / num : 0;
  }
  
@@ -108,11 +126,10 @@ diff --git a/player/video.c b/player/video.c
 +    memcpy(gaps, mpctx->frame_gaps, num * sizeof(gaps[0]));
 +    qsort(gaps, num, sizeof(gaps[0]), cmp_double);
 +    double median = gaps[num / 2];
-+    double tolerance = 0.001 * 3 + 0.0001; // as calculate_frame_duration
 +    double total = 0;
 +    int used = 0;
 +    for (int n = 0; n < num; n++) {
-+        if (fabs(gaps[n] - median) <= tolerance) {
++        if (fabs(gaps[n] - median) <= MP_PTS_ROUNDING_TOLERANCE) {
 +            total += gaps[n];
 +            used++;
 +        }
@@ -123,17 +140,3 @@ diff --git a/player/video.c b/player/video.c
  // Find a speed factor such that the display FPS is an integer multiple of the
  // effective video FPS. If this is not possible, try to do it for multiples,
  // which still leads to an improved end result.
-diff --git a/player/command.c b/player/command.c
---- a/player/command.c
-+++ b/player/command.c
-@@ -3373,6 +3373,10 @@
-     if (!mpctx->vo_chain)
-         return M_PROPERTY_UNAVAILABLE;
-     double avg = calc_average_frame_duration(mpctx);
-+    // OwnTV: without lookahead and without a container fps there are no frame
-+    // durations; fall back to the measured timestamp gaps.
-+    if (avg <= 0)
-+        avg = calc_trimmed_frame_gap(mpctx);
-     if (avg <= 0)
-         return M_PROPERTY_UNAVAILABLE;
-     return m_property_double_ro(action, arg, 1.0 / avg);

@@ -1,0 +1,45 @@
+OwnTV: leave wait_keyframe out of a software decoder.
+
+wait_keyframe is a decoder option OwnTV adds to FFmpeg's MediaCodec decoders
+(patches/ffmpeg/0006). Core sets it through --vd-lavc-o for a catch-up on a hardware path,
+and mpv applies --vd-lavc-o to every decoder it opens - including the software decoder it
+falls back to by itself while a file is loading (hardware init failed, or the hwdec rejected
+the stream). FFmpeg's software decoders have no such option, so every one of those
+fallbacks logged "AVOption 'wait_keyframe' not found." at error level, which made a
+working fallback look like a failure in the logs. Now a software decoder gets the same
+options without that one; any other option it does not know is still reported.
+
+Found on the TCL, 2026-12-02, on the BBC One London 4K catch-up (H.264 1080i): 6-8 errors
+per open on every build. Drop this patch if wait_keyframe ever stops being set through
+--vd-lavc-o.
+
+diff --git a/video/decode/vd_lavc.c b/video/decode/vd_lavc.c
+--- a/video/decode/vd_lavc.c
++++ b/video/decode/vd_lavc.c
+@@ -860,7 +860,25 @@ static void init_avctx(struct mp_filter *vd)
+         break;
+     }
+ 
+-    mp_set_avopts(vd->log, avctx, lavc_param->avopts);
++    // OwnTV: wait_keyframe is an option of FFmpeg's MediaCodec decoders only. mpv applies
++    // --vd-lavc-o to every decoder it opens, including the software one it falls back to by itself,
++    // which then logged "AVOption 'wait_keyframe' not found" as an error. Leave just that option out
++    // of a software decoder; any other unknown option is still reported.
++    char **avopts = lavc_param->avopts;
++    char **sw_avopts = NULL;
++    if (!ctx->use_hwdec && avopts) {
++        int num = 0;
++        for (int n = 0; avopts[n * 2]; n++) {
++            if (strcmp(avopts[n * 2], "wait_keyframe") == 0)
++                continue;
++            MP_TARRAY_APPEND(NULL, sw_avopts, num, avopts[n * 2 + 0]);
++            MP_TARRAY_APPEND(NULL, sw_avopts, num, avopts[n * 2 + 1]);
++        }
++        MP_TARRAY_APPEND(NULL, sw_avopts, num, NULL);
++        avopts = sw_avopts;
++    }
++    mp_set_avopts(vd->log, avctx, avopts);
++    talloc_free(sw_avopts);
+ 
+     // Do this after the above avopt handling in case it changes values
+     ctx->skip_frame = avctx->skip_frame;
