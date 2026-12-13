@@ -14,6 +14,10 @@ extern "C" {
 jni_func(void, nativeAttachSurface, jlong instance, jobject surface) {
     auto mpv_instance = reinterpret_cast<MPVInstance*>(instance);
 
+    if (mpv_instance->surface) {
+        jni_func_name(nativeDetachSurface)(env, obj, instance);
+        if (mpv_instance->surface) return;
+    }
     mpv_instance->surface = env->NewGlobalRef(surface);
     if (!mpv_instance->surface) {
         die(env, "invalid surface provided");
@@ -22,16 +26,22 @@ jni_func(void, nativeAttachSurface, jlong instance, jobject surface) {
 
     int64_t wid = reinterpret_cast<intptr_t>(mpv_instance->surface);
     int result = mpv_set_option(mpv_instance->mpv, "wid", MPV_FORMAT_INT64, &wid);
-    if (result < 0)
+    if (result < 0) {
         ALOGE("mpv_set_option(wid) returned error %s", mpv_error_string(result));
+        env->DeleteGlobalRef(mpv_instance->surface);
+        mpv_instance->surface = nullptr;
+    }
 }
 
 jni_func(void, nativeDetachSurface, jlong instance) {
     auto mpv_instance = reinterpret_cast<MPVInstance*>(instance);
     int64_t wid = 0;
     int result = mpv_set_option(mpv_instance->mpv, "wid", MPV_FORMAT_INT64, &wid);
-    if (result < 0)
+    if (result < 0) {
         ALOGE("mpv_set_option(wid) returned error %s", mpv_error_string(result));
+        // The player may still use the old window until shutdown.
+        return;
+    }
 
     env->DeleteGlobalRef(mpv_instance->surface);
     mpv_instance->surface = nullptr;
