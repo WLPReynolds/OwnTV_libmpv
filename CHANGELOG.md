@@ -2,6 +2,13 @@
 
 One section per release, plus a line for every monthly check (UPDATING.md, step 7).
 
+## Unreleased
+
+- Release replaced Android surfaces and clean up JNI references on failure.
+- Return command results and load identifiers. Associate file events with playlist entries.
+- Request shutdown through a second client while the command handle finishes its active call.
+- Update libunibreak to 8.0.1.
+
 ## 2026.12.0 — 2026-12-02
 
 Monthly check 2026-12-01: mpv master moved (frame-pacing rework), FFmpeg 9.0.3 and 9.1 released.

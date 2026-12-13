@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <cstdlib>
+#include <cstring>
 #include <cstdio>
 #include <ctime>
 #include <clocale>
@@ -25,8 +26,9 @@ extern "C" {
 extern "C" {
     jni_func(jlong, nativeCreate, jobject thiz, jobject appctx);
     jni_func(void, nativeInit, jlong instance);
+    jni_func(void, nativeRequestShutdown, jlong instance);
     jni_func(void, nativeDestroy, jlong instance);
-    jni_func(void, nativeCommand, jlong instance, jobjectArray jarray);
+    jni_func(jlong, nativeCommand, jlong instance, jobjectArray jarray);
 };
 
 static void prepare_environment(JNIEnv *env, MPVInstance* instance) {
@@ -51,6 +53,8 @@ jni_func(jlong, nativeCreate, jobject thiz, jobject appctx) {
 
     instance->mpv = mpv_create();
     if (!instance->mpv) {
+        env->DeleteGlobalRef(instance->appCtx);
+        env->DeleteGlobalRef(instance->javaObject);
         delete instance;
         return 0;
     }
@@ -71,12 +75,35 @@ jni_func(void, nativeInit, jlong instance) {
         return;
     }
 
+    // Create this while the core is responsive. Opening another client during a stall can block.
+    mpv_instance->shutdown_client = mpv_create_client(mpv_instance->mpv, nullptr);
+    if (!mpv_instance->shutdown_client) {
+        die(env, "mpv shutdown client creation failed");
+        return;
+    }
     mpv_instance->event_thread_request_exit = false;
     if (pthread_create(&mpv_instance->event_thread_id, nullptr, event_thread, mpv_instance) != 0) {
         die(env, "thread create failed");
         return;
     }
     pthread_setname_np(mpv_instance->event_thread_id, "event_thread");
+}
+
+static void *terminate_client(void *handle) {
+    mpv_terminate_destroy(static_cast<mpv_handle *>(handle));
+    return nullptr;
+}
+
+jni_func(void, nativeRequestShutdown, jlong instance) {
+    auto player = reinterpret_cast<MPVInstance*>(instance);
+    if (!player->shutdown_client) return;
+    pthread_t worker;
+    if (pthread_create(&worker, nullptr, terminate_client, player->shutdown_client) != 0) {
+        ALOGE("Unable to start mpv shutdown thread");
+        return;
+    }
+    player->shutdown_thread = worker;
+    player->shutdown_client = nullptr;
 }
 
 jni_func(void, nativeDestroy, jlong instance) {
@@ -94,7 +121,14 @@ jni_func(void, nativeDestroy, jlong instance) {
         mpv_instance->event_thread_id = 0;
     }
 
-    mpv_terminate_destroy(mpv_instance->mpv);
+    if (mpv_instance->shutdown_thread) {
+        // terminate_destroy waits for other strong handles. Release ours before joining it.
+        mpv_destroy(mpv_instance->mpv);
+        pthread_join(mpv_instance->shutdown_thread, nullptr);
+    } else {
+        if (mpv_instance->shutdown_client) mpv_destroy(mpv_instance->shutdown_client);
+        mpv_terminate_destroy(mpv_instance->mpv);
+    }
     if (mpv_instance->surface) {
         env->DeleteGlobalRef(mpv_instance->surface);
         mpv_instance->surface = nullptr;
@@ -104,11 +138,11 @@ jni_func(void, nativeDestroy, jlong instance) {
     delete mpv_instance;
 }
 
-jni_func(void, nativeCommand, jlong instance, jobjectArray jarray) {
+jni_func(jlong, nativeCommand, jlong instance, jobjectArray jarray) {
     auto mpv_instance = reinterpret_cast<MPVInstance*>(instance);
     if (!mpv_instance->mpv) {
         ALOGE("Cannot run command: mpv is not initialized");
-        return;
+        return MPV_ERROR_UNINITIALIZED;
     }
 
     const char *arguments[128] = { nullptr };
@@ -118,7 +152,7 @@ jni_func(void, nativeCommand, jlong instance, jobjectArray jarray) {
 
     if (len >= ARRAYLEN(arguments)) {
         ALOGE("Cannot run command: too many arguments");
-        return;
+        return MPV_ERROR_INVALID_PARAMETER;
     }
 
     for (int i = 0; i < len; ++i) {
@@ -126,7 +160,23 @@ jni_func(void, nativeCommand, jlong instance, jobjectArray jarray) {
         arguments[i] = env->GetStringUTFChars(stringRefs[i], nullptr);
     }
 
-    mpv_command(mpv_instance->mpv, arguments);
+    jlong status;
+    if (len > 0 && !strcmp(arguments[0], "loadfile")) {
+        mpv_node result{};
+        status = mpv_command_ret(mpv_instance->mpv, arguments, &result);
+        if (status >= 0) {
+            if (result.format == MPV_FORMAT_NODE_MAP) {
+                auto map = result.u.list;
+                for (int i = 0; i < map->num; ++i) {
+                    if (!strcmp(map->keys[i], "playlist_entry_id") && map->values[i].format == MPV_FORMAT_INT64)
+                        status = map->values[i].u.int64;
+                }
+            }
+            mpv_free_node_contents(&result);
+        }
+    } else {
+        status = mpv_command(mpv_instance->mpv, arguments);
+    }
 
     for (int i = 0; i < len; ++i) {
         if (stringRefs[i]) {
@@ -134,4 +184,5 @@ jni_func(void, nativeCommand, jlong instance, jobjectArray jarray) {
             env->DeleteLocalRef(stringRefs[i]);
         }
     }
+    return status;
 }
