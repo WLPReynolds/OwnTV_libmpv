@@ -10,7 +10,7 @@ v_cmake=4.1.2
 # a commit: the repo has no releases (checked by hand — UPDATING.md step 2)
 v_gas_preprocessor=ac1836309c2e77023c228b7184485597286289d3
 
-v_libunibreak=8_0
+v_libunibreak=8_0_1
 v_libass=0.17.5
 v_harfbuzz=15.2.0
 v_fribidi=1.0.18
