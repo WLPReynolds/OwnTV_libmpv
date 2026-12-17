@@ -15,6 +15,7 @@
 
 ### 🐛 Fixes
 - **Harden surface, shutdown and event handling in the JNI wrapper** `c0506e14`
+- **Report whether a surface attach took effect** `a927427a`
 
 ## 2026.12.0 — 2026-12-02
 
