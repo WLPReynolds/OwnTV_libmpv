@@ -8,7 +8,7 @@
 > (community contributors), each left out when empty. The detail is in the commit itself. Sections
 > before 2026.12.0 keep their old form.
 
-## Unreleased
+## 2026.12.1 — 2026-12-17
 
 ### ✨ New features
 - **Update libunibreak to 8.0.1** `a396464d`
