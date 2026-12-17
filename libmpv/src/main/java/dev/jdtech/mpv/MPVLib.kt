@@ -66,11 +66,12 @@ class MPVLib private constructor(nativePtr: Long) {
     }
     private external fun nativeDestroy(instance: Long)
 
-    fun attachSurface(surface: Surface) {
+    /** True when mpv now renders to [surface]; false when it kept the old one or refused the new one. */
+    fun attachSurface(surface: Surface): Boolean {
         checkCreated()
-        nativeAttachSurface(nativeInstance, surface)
+        return nativeAttachSurface(nativeInstance, surface)
     }
-    private external fun nativeAttachSurface(instance: Long, surface: Surface)
+    private external fun nativeAttachSurface(instance: Long, surface: Surface): Boolean
 
     fun detachSurface() {
         checkCreated()
