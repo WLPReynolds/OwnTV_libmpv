@@ -45,9 +45,9 @@ fi
 
 # mpv — a pinned master commit. Blobless rather than shallow, so the tags come along and mpv's
 # version string reads "v0.41.0-1072-g2a4eb8067" instead of a bare hash.
-if [ ! -d mpv ]; then
-	git clone --filter=blob:none https://github.com/mpv-player/mpv.git mpv
-	git -C mpv checkout -q $v_mpv
-fi
+# The checkout runs every time: a retry after a failed fetch finds the clone already there and
+# must still land on the pinned commit, not on whatever master was when the clone was made.
+[ ! -d mpv ] && git clone --filter=blob:none https://github.com/mpv-player/mpv.git mpv
+git -C mpv checkout -q $v_mpv
 
 cd ..
