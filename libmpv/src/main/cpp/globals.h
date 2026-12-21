@@ -8,6 +8,8 @@
 // struct to hold the mpv_handle and other related data
 struct MPVInstance {
     mpv_handle *mpv;
+    mpv_handle *shutdown_client = nullptr;
+    pthread_t shutdown_thread = 0;
     JavaVM *vm;
     pthread_t event_thread_id;
     std::atomic<bool> event_thread_request_exit;

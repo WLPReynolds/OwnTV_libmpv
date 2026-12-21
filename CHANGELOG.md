@@ -1,26 +1,44 @@
 # Changelog
 
-One section per release, plus a line for every monthly check (UPDATING.md, step 7).
+> One section per release, plus a line for every monthly check (UPDATING.md, step 7).
+>
+> **Rule: one line per commit — its subject as a bolded title and its hash, no descriptions.** Version
+> updates of mpv, FFmpeg and the other libraries are listed, since they are what a release is. Each
+> version ends with **Closed:** (this repository's own issues and pull requests) and **Thanks:**
+> (community contributors), each left out when empty. The detail is in the commit itself. Sections
+> before 2026.12.0 keep their old form.
+
+## 2026.12.1 — 2026-12-17
+
+### ✨ New features
+- **Update libunibreak to 8.0.1** `a396464d`
+
+### 🐛 Fixes
+- **Harden surface, shutdown and event handling in the JNI wrapper** `c0506e14`
+- **Report whether a surface attach took effect** `a927427a`
 
 ## 2026.12.0 — 2026-12-02
 
 Monthly check 2026-12-01: mpv master moved (frame-pacing rework), FFmpeg 9.0.3 and 9.1 released.
 
-- FFmpeg 9.0.2 → **9.1** (9.0.3 was built and tested first; 9.1 taken). FFmpeg patches 0002 and 0006
-  follow 9.1's rename of the MediaCodec decoder context; 0003 rebuilt on 9.1's `requested_end` and
-  kept, because 9.1 branched before 9.0.3's fix for the same chunked-HLS bug. 9.1 still does not bound
-  the MediaCodec receive loop, so 0001 + 0002 stay.
-- mpv `914a11c30` → `6a9819831` (2026-11-29). None of its interface changes touch an option OwnTV
-  sets; `vo_mediacodec_embed` and `ao_audiotrack` unchanged. mpv patch 0003 refreshed onto mpv's new
-  un-rounded frame pacing (same behaviour).
-- New mpv patch 0004: the catch-up option `wait_keyframe` is left out when mpv falls back to its
-  software decoder by itself, which has no such option and logged it as an error.
-- fontconfig 2.18.4, mbedTLS 3.6.8, dav1d 1.5.5, harfbuzz 15.2.0; Gradle 9.9.3, Android Gradle Plugin
-  9.5.3; command-line tools 16111833.
-- TCL G10, test build: H.264 1080p50 live 50 fps / 1 drop (before: 2); HEVC 4K50 HDR10 live 50 fps /
-  2 drops (before: 3); 12/12 catch-up opens moving, 0 stalls; chunked AES-128 HLS (ABC NSW) plays
-  direct, 25 fps / 0 drops. Phone: H.264 1080p50 and HEVC 4K50 live 50 fps / 0 drops, catch-up 25 fps /
-  0 drops.
+### ✨ New features
+- **FFmpeg 9.1: refresh 0002, 0003, 0006** `6caf09a9`
+- **mpv 0003: refresh onto 6a9819831's un-rounded frame pacing** `a14201cc`
+- **FFmpeg 9.0.3, command-line tools 16111833** `08649375`
+- **Bump mpv to 6a9819831** `51213aa5`
+- **Update Gradle to v9.9.3** `7d774225`
+- **Update dependency com.android.library to v9.5.3** `9228fcfc`
+- **Update dependency harfbuzz/harfbuzz to v15.2.0** `6b9a7f2d`
+- **Update dependency FFmpeg/FFmpeg to v9.1** `4f2c3792`
+- **Update dependency fontconfig/fontconfig to v2.18.4** `179298fe`
+- **Update dependency videolan/dav1d to v1.5.5** `e974725a`
+- **Update dependency Mbed-TLS/mbedtls to v3.6.8** `d282ef1f`
+
+### 🐛 Fixes
+- **mpv 0004: leave wait_keyframe out of a software decoder** `7259d887`
+- **FFmpeg 0003: drop, 9.0.3 ends a chunked body itself** `53fa41db`
+
+Tested on the TCL G10 and the phone: H.264 1080p50 and HEVC 4K50 live at 50 fps with at most 2 dropped frames, catch-up without stalls.
 
 ## 2026.11.0 — 2026-11-01
 

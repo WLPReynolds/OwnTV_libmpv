@@ -11,6 +11,8 @@ build
 local.properties
 *~
 __pycache__/
+.codegraph
+
 
 # Agent instructions — local only, never pushed (same rule as the other OwnTV repos)
 CLAUDE.md

@@ -7,25 +7,37 @@
 #include "log.h"
 
 
+static void clearCallbackException(JNIEnv *env) {
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        ALOGE("mpv event callback threw an exception");
+    }
+}
+
 static void sendPropertyUpdateToJava(JNIEnv *env, MPVInstance* instance, mpv_event_property *prop) {
     jstring jprop = env->NewStringUTF(prop->name);
     jstring jvalue = nullptr;
     switch (prop->format) {
     case MPV_FORMAT_NONE:
         env->CallVoidMethod(instance->javaObject, mpv_MPVLib_eventProperty_S, jprop);
+        clearCallbackException(env);
         break;
     case MPV_FORMAT_FLAG:
         env->CallVoidMethod(instance->javaObject, mpv_MPVLib_eventProperty_Sb, jprop, *(int*)prop->data);
+        clearCallbackException(env);
         break;
     case MPV_FORMAT_INT64:
         env->CallVoidMethod(instance->javaObject, mpv_MPVLib_eventProperty_Sl, jprop, *(int64_t*)prop->data);
+        clearCallbackException(env);
         break;
     case MPV_FORMAT_DOUBLE:
         env->CallVoidMethod(instance->javaObject, mpv_MPVLib_eventProperty_Sd, jprop, *(double*)prop->data);
+        clearCallbackException(env);
         break;
     case MPV_FORMAT_STRING:
         jvalue = env->NewStringUTF(*(const char**)prop->data);
         env->CallVoidMethod(instance->javaObject, mpv_MPVLib_eventProperty_SS, jprop, jvalue);
+        clearCallbackException(env);
         break;
     default:
         ALOGV("sendPropertyUpdateToJava: Unknown property update format received in callback: %d!", prop->format);
@@ -39,6 +51,7 @@ static void sendPropertyUpdateToJava(JNIEnv *env, MPVInstance* instance, mpv_eve
 
 static void sendEventToJava(JNIEnv *env, MPVInstance* instance, int event) {
     env->CallVoidMethod(instance->javaObject, mpv_MPVLib_event, event);
+    clearCallbackException(env);
 }
 
 static void sendLogMessageToJava(JNIEnv *env, MPVInstance* instance, mpv_event_log_message *msg) {
@@ -56,6 +69,7 @@ static void sendLogMessageToJava(JNIEnv *env, MPVInstance* instance, mpv_event_l
 
     env->CallVoidMethod(instance->javaObject, mpv_MPVLib_logMessage_SiS,
         jprefix, (jint) msg->log_level, jtext);
+    clearCallbackException(env);
 
     if (jprefix)
         env->DeleteLocalRef(jprefix);
@@ -72,6 +86,7 @@ void *event_thread(void *arg) {
         return nullptr;
     }
 
+    int64_t current_entry = 0;
     while (true) {
         mpv_event *mp_event;
         mpv_event_property *mp_property;
@@ -79,7 +94,7 @@ void *event_thread(void *arg) {
 
         mp_event = mpv_wait_event(instance->mpv, -1.0);
 
-        if (instance->event_thread_request_exit)
+        if (instance->event_thread_request_exit || mp_event->event_id == MPV_EVENT_SHUTDOWN)
             break;
 
         if (mp_event->event_id == MPV_EVENT_NONE)
@@ -95,12 +110,19 @@ void *event_thread(void *arg) {
             mp_property = (mpv_event_property*)mp_event->data;
             sendPropertyUpdateToJava(env, instance, mp_property);
             break;
+        case MPV_EVENT_START_FILE:
+        case MPV_EVENT_FILE_LOADED:
         case MPV_EVENT_END_FILE: {
-            // OwnTV: why the file ended (EOF / STOP / QUIT / ERROR / REDIRECT) and mpv's error code,
-            // delivered just before the plain event so an observer can classify it.
-            auto end = (mpv_event_end_file*)mp_event->data;
-            env->CallVoidMethod(instance->javaObject, mpv_MPVLib_endFile_II, (jint) end->reason, (jint) end->error);
-            sendEventToJava(env, instance, mp_event->event_id);
+            // FILE_LOADED has no payload. The event queue orders it after START_FILE.
+            if (mp_event->event_id == MPV_EVENT_START_FILE)
+                current_entry = static_cast<mpv_event_start_file*>(mp_event->data)->playlist_entry_id;
+            auto end = mp_event->event_id == MPV_EVENT_END_FILE
+                ? static_cast<mpv_event_end_file*>(mp_event->data) : nullptr;
+            env->CallVoidMethod(instance->javaObject, mpv_MPVLib_fileEvent, (jint) mp_event->event_id,
+                (jlong) (end ? end->playlist_entry_id : current_entry),
+                (jint) (end ? end->reason : 0), (jint) (end ? end->error : 0));
+            clearCallbackException(env);
+            if (end && current_entry == end->playlist_entry_id) current_entry = 0;
             break;
         }
         default:

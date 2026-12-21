@@ -43,9 +43,20 @@ class MPVLib private constructor(nativePtr: Long) {
 
     fun init() {
         checkCreated()
-        nativeInit(nativeInstance)
+        try {
+            nativeInit(nativeInstance)
+        } catch (failure: Throwable) {
+            destroy()
+            throw failure
+        }
     }
     private external fun nativeInit(instance: Long)
+
+    fun requestShutdown() {
+        checkCreated()
+        nativeRequestShutdown(nativeInstance)
+    }
+    private external fun nativeRequestShutdown(instance: Long)
 
     fun destroy() {
         if (nativeInstance != 0L) {
@@ -55,11 +66,12 @@ class MPVLib private constructor(nativePtr: Long) {
     }
     private external fun nativeDestroy(instance: Long)
 
-    fun attachSurface(surface: Surface) {
+    /** True when mpv now renders to [surface]; false when it kept the old one or refused the new one. */
+    fun attachSurface(surface: Surface): Boolean {
         checkCreated()
-        nativeAttachSurface(nativeInstance, surface)
+        return nativeAttachSurface(nativeInstance, surface)
     }
-    private external fun nativeAttachSurface(instance: Long, surface: Surface)
+    private external fun nativeAttachSurface(instance: Long, surface: Surface): Boolean
 
     fun detachSurface() {
         checkCreated()
@@ -67,11 +79,11 @@ class MPVLib private constructor(nativePtr: Long) {
     }
     private external fun nativeDetachSurface(instance: Long)
 
-    fun command(cmd: Array<String>) {
+    fun command(cmd: Array<String>): Long {
         checkCreated()
-        nativeCommand(nativeInstance, cmd)
+        return nativeCommand(nativeInstance, cmd)
     }
-    private external fun nativeCommand(instance: Long, cmd: Array<String>)
+    private external fun nativeCommand(instance: Long, cmd: Array<String>): Long
 
     fun setOptionString(name: String, value: String): Int {
         checkCreated()
@@ -180,6 +192,12 @@ class MPVLib private constructor(nativePtr: Long) {
         }
     }
 
+    fun fileEvent(eventId: Int, entry: Long, reason: Int, error: Int) {
+        synchronized(observers) {
+            for (o in observers) o.fileEvent(this, eventId, entry, reason, error)
+        }
+    }
+
     fun event(eventId: Int) {
         synchronized(observers) {
             for (o in observers)
@@ -221,6 +239,10 @@ class MPVLib private constructor(nativePtr: Long) {
         fun eventProperty(property: String, value: Boolean)
         fun eventProperty(property: String, value: String)
         fun event(eventId: Int)
+        fun fileEvent(source: Any, eventId: Int, entry: Long, reason: Int, error: Int) {
+            if (eventId == MpvEvent.MPV_EVENT_END_FILE) endFile(reason, error)
+            event(eventId)
+        }
 
         /** [reason] is one of [MpvEndFileReason]; [error] is mpv's error code (negative) for ERROR, else 0. */
         fun endFile(reason: Int, error: Int) {}
